@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bingo Card Generator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f4f1ea;--ink:#1b1b1f;--card:#fff;--line:#1b1b1f;--accent:#e0115f;--muted:#6b6b73;--panel:#fff}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif}
+h1{font:700 34px/1.05 Fredoka,sans-serif;margin:0 0 4px}
+.wrap{max-width:1240px;margin:0 auto;padding:24px max(4vw,16px)}
+.ctl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;background:var(--panel);border:2px solid var(--ink);border-radius:14px;padding:20px;margin:16px 0}
+@media(max-width:760px){.ctl{grid-template-columns:minmax(0,1fr)}}
+label{display:block;font-weight:600;font-size:13px;margin:10px 0 4px}
+input,select,textarea{font:16px Inter,sans-serif;width:100%;padding:9px 10px;border:1.5px solid #bbb;border-radius:8px;background:#fff;color:var(--ink)}
+textarea{min-height:260px;resize:vertical;line-height:1.4}
+.row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.chk{display:flex;gap:8px;align-items:center;font-weight:600;font-size:13px;margin-top:12px}
+.chk input{width:auto}
+.btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+button{font:600 15px Inter,sans-serif;padding:11px 18px;border-radius:10px;border:2px solid var(--ink);background:#fff;cursor:pointer;min-height:44px}
+button.pri{background:var(--accent);border-color:var(--accent);color:#fff}
+button:focus-visible{outline:3px solid #2b6cff;outline-offset:2px}
+.msg{font-size:13px;color:var(--muted);margin-top:10px}
+.msg.warn{color:#b3261e;font-weight:600}
+.count{font-size:12px;color:var(--muted)}
+/* cards */
+#out{display:flex;flex-wrap:wrap;gap:24px;justify-content:center;padding-bottom:40px}
+.card{background:var(--card);border:3px solid var(--line);border-radius:12px;padding:14px;width:min(520px,100%);display:flex;flex-direction:column}
+.card h2{font:700 28px/1.1 Fredoka,sans-serif;text-align:center;margin:0 0 4px;letter-spacing:.02em}
+.card .sub{text-align:center;font-size:11px;color:var(--muted);margin-bottom:10px}
+.grid{display:grid;border:2px solid var(--line);flex:1}
+.cell{border:1px solid var(--line);display:flex;align-items:center;justify-content:center;text-align:center;padding:6px;aspect-ratio:1/1;font-size:13px;line-height:1.2;overflow:hidden;overflow-wrap:break-word;word-break:normal}
+.cell.free{background:#ffe3ee;font:700 16px Fredoka,sans-serif;color:var(--accent)}
+.page{display:contents}
+@media print{
+  @page{margin:0.5in}
+  body{background:#fff}
+  .noprint{display:none!important}
+  .wrap{padding:0;max-width:none}
+  #out{display:block;padding:0}
+  .page{display:grid;gap:0.3in;break-after:page;page-break-after:always;height:9.9in}
+  .page:last-child{break-after:auto;page-break-after:auto}
+  .per1 .page{grid-template-columns:1fr}
+  .per2 .page{grid-template-columns:1fr;grid-template-rows:1fr 1fr}
+  .per4 .page{grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr}
+  .card{width:100%;border-radius:8px;break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact;height:100%}
+  .per1 .card h2{font-size:40px}.per1 .cell{font-size:16px}
+  .per4 .card h2{font-size:20px}.per4 .cell{font-size:10px;padding:3px}
+  .per4 .card .sub{font-size:8px;margin-bottom:4px}
+  .cell{aspect-ratio:auto}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="noprint">
+    <h1>Bingo Card Generator</h1>
+    <div class="msg" style="margin:0">Paste your options, pick a grid, generate, then Print → Save as PDF.</div>
+    <div class="ctl">
+      <div>
+        <label for="opts">Options (one per line) <span class="count" id="optCount"></span></label>
+        <textarea id="opts" placeholder="Someone mentions the weather&#10;Free coffee&#10;Phone rings during a meeting&#10;..."></textarea>
+      </div>
+      <div>
+        <label for="title">Card title</label>
+        <input id="title" value="BINGO">
+        <label for="subtitle">Subtitle (optional)</label>
+        <input id="subtitle" placeholder="e.g. Holiday Party 2026">
+        <label for="squares">Total squares</label>
+        <input id="squares" type="number" min="4" max="100" value="20">
+        <label for="layout">Grid layout (columns × rows)</label>
+        <select id="layout"></select>
+        <div class="row">
+          <div><label for="ncards">Number of cards</label><input id="ncards" type="number" min="1" max="500" value="20"></div>
+          <div><label for="per">Cards per PDF page</label>
+            <select id="per"><option value="1">1</option><option value="2" selected>2</option><option value="4">4</option></select></div>
+          <div><label for="fs">Cell text size</label>
+            <select id="fs"><option value="11">Small</option><option value="13" selected>Medium</option><option value="16">Large</option></select></div>
+        </div>
+        <label class="chk"><input type="checkbox" id="free"> FREE space in the centre (only for odd × odd grids)</label>
+        <label class="chk"><input type="checkbox" id="numbered" checked> Print a card number on each card</label>
+        <div class="btns">
+          <button class="pri" id="gen">Generate cards</button>
+          <button id="print">Print / Save as PDF</button>
+        </div>
+        <div class="msg" id="msg"></div>
+      </div>
+    </div>
+  </div>
+  <div id="out"></div>
+</div>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+function layouts(n){const r=[];for(let c=1;c<=n;c++)if(n%c===0){const rows=n/c;if(c>=2&&rows>=2)r.push([c,rows])}return r}
+function fillLayouts(){
+  const n=+$('squares').value||0,sel=$('layout'),ls=layouts(n);
+  sel.innerHTML=ls.length?ls.map(([c,r])=>`<option value="${c}x${r}">${c} × ${r}</option>`).join(''):'<option value="">No grid fits — pick another number</option>';
+  // prefer the most square-ish, wider than tall
+  let best=ls.sort((a,b)=>Math.abs(a[0]-a[1])-Math.abs(b[0]-b[1])||b[0]-a[0])[0];
+  if(best)sel.value=best.join('x');
+  [...sel.options].sort((a,b)=>parseInt(a.value)-parseInt(b.value)).forEach(o=>sel.appendChild(o));
+  if(best)sel.value=best.join('x');
+  updFree();
+}
+function getOpts(){const seen=new Set();return $('opts').value.split('\n').map(s=>s.trim()).filter(s=>s&&!seen.has(s.toLowerCase())&&seen.add(s.toLowerCase()))}
+function updCount(){const n=getOpts().length;$('optCount').textContent=`(${n} unique)`}
+function dims(){const v=$('layout').value;if(!v)return null;const[c,r]=v.split('x').map(Number);return{c,r}}
+function updFree(){const d=dims(),ok=d&&d.c%2&&d.r%2;$('free').disabled=!ok;if(!ok)$('free').checked=false}
+
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=crypto.getRandomValues(new Uint32Array(1))[0]%(i+1);[a[i],a[j]]=[a[j],a[i]]}return a}
+function choose(n,k){if(k>n)return 0;let r=1;for(let i=1;i<=k;i++){r=r*(n-k+i)/i;if(r>1e12)return Infinity}return Math.round(r)}
+
+function generate(){
+  const msg=$('msg');msg.className='msg';
+  const d=dims();if(!d){msg.className='msg warn';msg.textContent='Choose a square count that makes a grid (e.g. 20 → 5 × 4).';return}
+  const opts=getOpts(),free=$('free').checked,total=d.c*d.r,need=total-(free?1:0);
+  const N=Math.max(1,Math.min(500,+$('ncards').value||1));
+  if(opts.length<need){msg.className='msg warn';msg.textContent=`You need at least ${need} unique options for a ${d.c} × ${d.r} grid${free?' with a free space':''}; you have ${opts.length}.`;return}
+  const combos=choose(opts.length,need),setUnique=combos>=N;
+  const seenSets=new Set(),seenLayouts=new Set(),cards=[];
+  let tries=0;
+  while(cards.length<N&&tries<N*500){
+    tries++;
+    const pick=shuffle(opts.slice()).slice(0,need);
+    const setKey=pick.slice().sort().join('\u0001'),layKey=pick.join('\u0001');
+    if(setUnique&&seenSets.has(setKey))continue;
+    if(seenLayouts.has(layKey))continue;
+    seenSets.add(setKey);seenLayouts.add(layKey);cards.push(pick);
+  }
+  render(cards,d,free);
+  let note=`${cards.length} cards generated, every card has a different layout.`;
+  if(opts.length===need)note+=` Heads-up: you have exactly ${need} options, so every card contains the SAME items, just shuffled. Lines/rows will win at different times, but a full-card (blackout) game will be won by everyone at once. Add more options for truly different cards.`;
+  else if(setUnique)note+=' Every card also has a different set of items.';
+  else note+=` Only ${combos} distinct item sets exist with ${opts.length} options, so some cards share the same items (in different positions).`;
+  if(opts.length===need)msg.className='msg warn';
+  msg.textContent=note;
+}
+
+function render(cards,d,free){
+  const per=+$('per').value,title=esc($('title').value||'BINGO'),sub=esc($('subtitle').value),num=$('numbered').checked,fs=$('fs').value;
+  const mid=free?Math.floor(d.r/2)*d.c+Math.floor(d.c/2):-1;
+  const cardHTML=(items,i)=>{
+    const cells=[];let k=0;
+    for(let p=0;p<d.c*d.r;p++)cells.push(p===mid?'<div class="cell free">FREE</div>':`<div class="cell" style="font-size:${fs}px">${esc(items[k++])}</div>`);
+    const subline=[sub,num?`Card #${i+1}`:''].filter(Boolean).join(' · ');
+    return `<div class="card"><h2>${title}</h2>${subline?`<div class="sub">${subline}</div>`:''}<div class="grid" style="grid-template-columns:repeat(${d.c},1fr);grid-template-rows:repeat(${d.r},1fr)">${cells.join('')}</div></div>`;
+  };
+  let html='';
+  for(let i=0;i<cards.length;i+=per)html+=`<div class="page">${cards.slice(i,i+per).map((c,j)=>cardHTML(c,i+j)).join('')}</div>`;
+  const out=$('out');out.className='per'+per;out.innerHTML=html;
+}
+
+$('squares').addEventListener('input',fillLayouts);
+$('layout').addEventListener('change',updFree);
+$('opts').addEventListener('input',updCount);
+$('gen').addEventListener('click',generate);
+$('per').addEventListener('change',()=>{$('out').innerHTML&&generate()});
+$('print').addEventListener('click',()=>{if(!$('out').innerHTML)generate();window.print()});
+fillLayouts();updCount();
+}
+</script>
+</body>
+</html>
